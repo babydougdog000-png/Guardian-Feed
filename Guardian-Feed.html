@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guardian Feed | AI-Moderated Social Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top right, #1e293b, #0f172a);
+            min-height: 100vh;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        .glass-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .post-animation {
+            animation: slideUp 0.4s ease-out forwards;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .loader {
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .media-grid {
+            display: grid;
+            gap: 4px;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        }
+
+        .media-grid:has(> :only-child) {
+            grid-template-columns: 1fr;
+        }
+
+        .nav-btn {
+            @apply flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-white/10 transition-all text-slate-300 hover:text-white;
+        }
+
+        .profile-pic-preview {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #3b82f6;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.1);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="pb-24">
+
+    <!-- Navigation Bar -->
+    <nav class="fixed top-0 left-0 right-0 z-40 glass-card border-b border-white/10 px-6 py-4">
+        <div class="max-w-4xl mx-auto flex items-center justify-between">
+            <button onclick="window.scrollTo({top: 0, behavior: 'smooth'})" class="flex items-center gap-2 group">
+                <div class="bg-blue-600 p-2 rounded-lg group-hover:bg-blue-500 transition-colors shadow-lg shadow-blue-900/40">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z" />
+                    </svg>
+                </div>
+                <span class="font-bold text-xl tracking-tight hidden sm:inline">Guardian Feed</span>
+            </button>
+            
+            <div class="flex items-center gap-2 sm:gap-4">
+                <button onclick="toggleProfileModal()" class="nav-btn">
+                    <img id="navAvatar" src="" class="h-6 w-6 rounded-full object-cover hidden border border-white/20">
+                    <div id="navAvatarPlaceholder" class="h-6 w-6 rounded-full bg-blue-600 flex items-center justify-center text-[10px] font-bold">G</div>
+                    <span id="navUsername" class="text-sm font-medium max-w-[100px] truncate">Guest</span>
+                </button>
+                <div class="h-6 w-[1px] bg-white/10 hidden sm:block"></div>
+                <div class="flex items-center gap-2">
+                    <span class="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="text-[10px] text-slate-400 font-bold uppercase tracking-widest hidden sm:inline">Live Network</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-2xl mx-auto mt-24 px-4">
+        <!-- Post Creation -->
+        <div class="glass-card rounded-2xl p-6 mb-8 shadow-2xl border-blue-500/20">
+            <div class="flex flex-col gap-4">
+                <div class="flex gap-4">
+                    <img id="postCreatorAvatar" src="" class="h-10 w-10 rounded-full object-cover border border-slate-700 hidden">
+                    <div id="postCreatorPlaceholder" class="h-10 w-10 min-w-[40px] rounded-full bg-slate-800 flex items-center justify-center font-bold text-slate-500 border border-slate-700">?</div>
+                    <textarea 
+                        id="postContent" 
+                        placeholder="What's your safe thought today?"
+                        class="w-full bg-slate-800/30 border border-slate-700/50 rounded-xl p-4 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[100px] transition-all"
+                    ></textarea>
+                </div>
+                
+                <div id="mediaPreviewContainer" class="hidden grid grid-cols-2 gap-2 max-h-80 overflow-y-auto p-2 bg-black/20 rounded-xl border border-slate-700/50"></div>
+
+                <div class="flex items-center justify-between border-t border-slate-700/50 pt-4">
+                    <div class="flex gap-2">
+                        <label class="cursor-pointer group flex items-center justify-center w-10 h-10 rounded-full hover:bg-blue-500/10 text-slate-400 hover:text-blue-400 transition-all" title="Add Image">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                            <input type="file" id="mediaInput" accept="image/*" multiple class="hidden" onchange="handleMediaUpload(event, 'main')">
+                        </label>
+                    </div>
+
+                    <div class="flex items-center gap-4">
+                        <div id="byteCounter" class="text-[10px] font-mono text-slate-500 hidden">0 / 800KB</div>
+                        <button id="postBtn" onclick="processPost()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-8 rounded-xl transition-all shadow-lg shadow-blue-900/20 disabled:opacity-50 flex items-center gap-3">
+                            <span id="btnText">Post</span>
+                            <div id="btnLoader" class="loader !w-4 !h-4 hidden"></div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Feed Container -->
+        <div id="feed" class="space-y-6">
+            <div class="text-center py-12 text-slate-500">
+                <div class="loader mx-auto mb-4"></div>
+                <p>Verifying secure link...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reply Modal (Dynamic) -->
+    <div id="replyModal" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="glass-card max-w-xl w-full rounded-2xl p-6 border-blue-500/20 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold">Reply to Post</h3>
+                <button onclick="closeReplyModal()" class="text-slate-400 hover:text-white">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            
+            <textarea id="replyContent" placeholder="Write your reply..." class="w-full bg-slate-800/50 border border-slate-700 rounded-xl p-4 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[120px] mb-4"></textarea>
+            
+            <div id="replyMediaPreview" class="hidden grid grid-cols-2 gap-2 mb-4 bg-black/20 p-2 rounded-xl"></div>
+
+            <div class="flex items-center justify-between">
+                <label class="cursor-pointer p-2 rounded-lg hover:bg-white/10 text-slate-400 hover:text-blue-400 transition-all">
+                    <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                    <input type="file" accept="image/*" class="hidden" onchange="handleMediaUpload(event, 'reply')">
+                </label>
+                
+                <button id="submitReplyBtn" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-6 rounded-xl flex items-center gap-2">
+                    <span>Reply</span>
+                    <div id="replyBtnLoader" class="loader !w-4 !h-4 hidden"></div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Profile Modal -->
+    <div id="profileModal" class="fixed inset-0 bg-black/95 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="glass-card max-w-md w-full rounded-2xl p-8 border-blue-500/30 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <h2 class="text-2xl font-bold mb-2 text-white">Edit Profile</h2>
+            <div class="space-y-6 mt-6">
+                <div class="flex flex-col items-center gap-4">
+                    <div class="relative group cursor-pointer" onclick="document.getElementById('avatarInput').click()">
+                        <img id="profilePicPreview" src="" class="profile-pic-preview hidden">
+                        <div id="profilePicPlaceholder" class="w-20 h-20 rounded-full bg-slate-800 flex items-center justify-center text-2xl font-bold border-2 border-dashed border-slate-700 text-slate-600">+</div>
+                    </div>
+                    <input type="file" id="avatarInput" accept="image/*" class="hidden" onchange="handleAvatarUpload(event)">
+                </div>
+                <input type="text" id="usernameInput" maxlength="20" placeholder="Username" class="w-full bg-slate-900/50 border border-slate-700 rounded-xl p-3 text-white">
+                <textarea id="bioInput" maxlength="160" placeholder="Bio" class="w-full bg-slate-900/50 border border-slate-700 rounded-xl p-3 text-white min-h-[80px]"></textarea>
+                <div id="profileStatus" class="text-xs hidden italic"></div>
+                <div class="flex gap-3 pt-4">
+                    <button onclick="toggleProfileModal()" class="flex-1 py-3 bg-slate-800 rounded-xl font-bold">Cancel</button>
+                    <button id="saveProfileBtn" onclick="saveProfile()" class="flex-1 py-3 bg-blue-600 rounded-xl font-bold flex items-center justify-center gap-2">
+                        <span>Save</span>
+                        <div id="saveLoader" class="loader !w-4 !h-4 hidden"></div>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rejection Modal -->
+    <div id="modalOverlay" class="fixed inset-0 bg-black/95 backdrop-blur-xl z-50 hidden flex items-center justify-center p-4">
+        <div class="glass-card max-w-md w-full rounded-2xl p-8 border-red-500/40 shadow-2xl">
+            <div class="text-red-500 mb-4 flex justify-center">
+                <svg class="h-16 w-16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 15c-.77 1.333.192 3 1.732 3z" /></svg>
+            </div>
+            <h2 class="text-2xl font-bold text-center mb-2 text-white">Guardian Rejected</h2>
+            <p id="rejectionReason" class="text-slate-400 text-center mb-6"></p>
+            <div class="bg-slate-900/80 rounded-xl p-5 mb-6 border border-slate-700">
+                <p id="aiLogic" class="text-sm text-slate-300 italic"></p>
+            </div>
+            <button onclick="closeModal()" class="w-full py-4 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-bold transition-all">Dismiss</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'guardian-v4';
+        
+        const AI_MODEL = "gemini-2.5-flash-preview-09-2025";
+        const apiKey = "";
+        
+        let pendingMedia = [];
+        let replyMedia = [];
+        let currentUser = null;
+        let userProfile = { username: "Guest", bio: "", avatar: null };
+        let currentReplyPostId = null;
+
+        const FIRESTORE_LIMIT_BYTES = 800000; 
+
+        const initAuth = async () => {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+                await signInAnonymously(auth);
+            }
+        };
+
+        onAuthStateChanged(auth, async (user) => {
+            currentUser = user;
+            if (user) {
+                const profileRef = doc(db, 'artifacts', appId, 'users', user.uid, 'profile', 'data');
+                const profileSnap = await getDoc(profileRef);
+                if (profileSnap.exists()) {
+                    userProfile = profileSnap.data();
+                } else {
+                    userProfile = { username: `User_${user.uid.substring(0, 5)}`, bio: "Guardian Member", avatar: null };
+                    await setDoc(profileRef, userProfile);
+                }
+                updateProfileUI();
+                subscribeToFeed();
+            }
+        });
+
+        initAuth();
+
+        const compressImage = async (dataUrl, maxWidth = 800, quality = 0.6) => {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    let width = img.width, height = img.height;
+                    if (width > maxWidth) { height = Math.round((height * maxWidth) / width); width = maxWidth; }
+                    canvas.width = width; canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    resolve(canvas.toDataURL('image/jpeg', quality));
+                };
+                img.src = dataUrl;
+            });
+        };
+
+        function updateProfileUI() {
+            document.getElementById('navUsername').textContent = userProfile.username;
+            if (userProfile.avatar) {
+                document.getElementById('navAvatar').src = userProfile.avatar;
+                document.getElementById('navAvatar').classList.remove('hidden');
+                document.getElementById('navAvatarPlaceholder').classList.add('hidden');
+                document.getElementById('postCreatorAvatar').src = userProfile.avatar;
+                document.getElementById('postCreatorAvatar').classList.remove('hidden');
+                document.getElementById('postCreatorPlaceholder').classList.add('hidden');
+                document.getElementById('profilePicPreview').src = userProfile.avatar;
+                document.getElementById('profilePicPreview').classList.remove('hidden');
+                document.getElementById('profilePicPlaceholder').classList.add('hidden');
+            }
+            document.getElementById('usernameInput').value = userProfile.username;
+            document.getElementById('bioInput').value = userProfile.bio || "";
+        }
+
+        window.toggleProfileModal = () => document.getElementById('profileModal').classList.toggle('hidden');
+
+        window.handleAvatarUpload = async (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const compressed = await compressImage(e.target.result, 200, 0.5);
+                userProfile.avatar = compressed;
+                updateProfileUI();
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.saveProfile = async () => {
+            const btn = document.getElementById('saveProfileBtn');
+            btn.disabled = true;
+            document.getElementById('saveLoader').classList.remove('hidden');
+            
+            userProfile.username = document.getElementById('usernameInput').value.trim();
+            userProfile.bio = document.getElementById('bioInput').value.trim();
+            
+            const analysis = await moderateContent(`Profile: ${userProfile.username} - ${userProfile.bio}`, userProfile.avatar ? [{mime: 'image/jpeg', content: userProfile.avatar}] : []);
+            
+            if (analysis.allowed) {
+                await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'profile', 'data'), userProfile);
+                toggleProfileModal();
+            } else {
+                showRejection(analysis);
+            }
+            btn.disabled = false;
+            document.getElementById('saveLoader').classList.add('hidden');
+        };
+
+        function subscribeToFeed() {
+            const postsRef = collection(db, 'artifacts', appId, 'public', 'data', 'posts');
+            const repliesRef = collection(db, 'artifacts', appId, 'public', 'data', 'replies');
+            
+            let posts = [];
+            let replies = [];
+
+            const renderCombined = () => {
+                renderFeed(posts, replies);
+            };
+
+            onSnapshot(postsRef, (snap) => {
+                posts = [];
+                snap.forEach(d => posts.push({ id: d.id, ...d.data() }));
+                posts.sort((a,b) => b.createdAt - a.createdAt);
+                renderCombined();
+            });
+
+            onSnapshot(repliesRef, (snap) => {
+                replies = [];
+                snap.forEach(d => replies.push({ id: d.id, ...d.data() }));
+                renderCombined();
+            });
+        }
+
+        window.handleMediaUpload = async (event, mode) => {
+            const files = Array.from(event.target.files);
+            for (const file of files) {
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    const compressed = await compressImage(e.target.result);
+                    const item = { type: 'image', content: compressed, mime: 'image/jpeg' };
+                    if (mode === 'main') pendingMedia.push(item);
+                    else replyMedia.push(item);
+                    updateMediaUI(mode);
+                };
+                reader.readAsDataURL(file);
+            }
+        };
+
+        function updateMediaUI(mode) {
+            const containerId = mode === 'main' ? 'mediaPreviewContainer' : 'replyMediaPreview';
+            const list = mode === 'main' ? pendingMedia : replyMedia;
+            const container = document.getElementById(containerId);
+            
+            if (list.length === 0) {
+                container.classList.add('hidden');
+                return;
+            }
+
+            container.classList.remove('hidden');
+            container.innerHTML = list.map((m, index) => `
+                <div class="relative h-24 rounded-lg overflow-hidden border border-white/10">
+                    <img src="${m.content}" class="w-full h-full object-cover">
+                    <button onclick="removeMedia(${index}, '${mode}')" class="absolute top-1 right-1 bg-red-500/80 p-1 rounded-full text-white">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        window.removeMedia = (index, mode) => {
+            if (mode === 'main') pendingMedia.splice(index, 1);
+            else replyMedia.splice(index, 1);
+            updateMediaUI(mode);
+        };
+
+        async function moderateContent(text, mediaItems) {
+            const contents = [{ parts: [{ text: `Analyze for safety. No hate, explicit content, or bullying. Respond JSON: { "allowed": boolean, "reason": "string", "detailed_logic": "string" }. Content: ${text}` }] }];
+            mediaItems.forEach(item => {
+                contents[0].parts.push({ inlineData: { mimeType: item.mime, data: item.content.split(',')[1] } });
+            });
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents, generationConfig: { responseMimeType: "application/json" } })
+                });
+                const result = await response.json();
+                return JSON.parse(result.candidates[0].content.parts[0].text);
+            } catch (error) {
+                return { allowed: false, reason: "Safety Check Error", detailed_logic: "Connection lost." };
+            }
+        }
+
+        window.processPost = async () => {
+            const text = document.getElementById('postContent').value.trim();
+            if (!text && pendingMedia.length === 0) return;
+
+            setLoading('main', true);
+            const analysis = await moderateContent(text, pendingMedia);
+
+            if (analysis.allowed) {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'posts'), {
+                    text,
+                    media: JSON.stringify(pendingMedia),
+                    author: currentUser.uid,
+                    authorName: userProfile.username,
+                    authorAvatar: userProfile.avatar,
+                    createdAt: Date.now()
+                });
+                document.getElementById('postContent').value = "";
+                pendingMedia = [];
+                updateMediaUI('main');
+            } else {
+                showRejection(analysis);
+            }
+            setLoading('main', false);
+        };
+
+        window.openReplyModal = (postId) => {
+            currentReplyPostId = postId;
+            document.getElementById('replyModal').classList.remove('hidden');
+        };
+
+        window.closeReplyModal = () => {
+            document.getElementById('replyModal').classList.add('hidden');
+            document.getElementById('replyContent').value = "";
+            replyMedia = [];
+            updateMediaUI('reply');
+        };
+
+        document.getElementById('submitReplyBtn').onclick = async () => {
+            const text = document.getElementById('replyContent').value.trim();
+            if (!text && replyMedia.length === 0) return;
+
+            setLoading('reply', true);
+            const analysis = await moderateContent(`Reply: ${text}`, replyMedia);
+
+            if (analysis.allowed) {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'replies'), {
+                    postId: currentReplyPostId,
+                    text,
+                    media: JSON.stringify(replyMedia),
+                    author: currentUser.uid,
+                    authorName: userProfile.username,
+                    authorAvatar: userProfile.avatar,
+                    createdAt: Date.now()
+                });
+                closeReplyModal();
+            } else {
+                showRejection(analysis);
+            }
+            setLoading('reply', false);
+        };
+
+        function renderFeed(posts, replies) {
+            const feed = document.getElementById('feed');
+            if (posts.length === 0) {
+                feed.innerHTML = `<div class="text-center py-24 text-slate-500">No secure posts found.</div>`;
+                return;
+            }
+
+            feed.innerHTML = posts.map(post => {
+                const date = new Date(post.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const postMedia = JSON.parse(post.media || '[]');
+                const postReplies = replies.filter(r => r.postId === post.id).sort((a,b) => a.createdAt - b.createdAt);
+
+                return `
+                    <article class="glass-card rounded-2xl overflow-hidden post-animation border-white/5 shadow-xl">
+                        ${postMedia.length > 0 ? `
+                            <div class="media-grid border-b border-white/5 bg-black/20">
+                                ${postMedia.map(m => `<img src="${m.content}" class="w-full h-auto object-cover max-h-[500px]">`).join('')}
+                            </div>
+                        ` : ''}
+                        <div class="p-5">
+                            <div class="flex items-center gap-3 mb-4">
+                                <img src="${post.authorAvatar || 'https://www.gravatar.com/avatar/0?d=mp'}" class="w-9 h-9 rounded-full object-cover">
+                                <div class="flex-1 min-w-0">
+                                    <h3 class="font-bold text-slate-100 text-sm truncate">${post.authorName || 'Guest'}</h3>
+                                    <p class="text-[10px] text-slate-500 uppercase tracking-wider">${date} • SECURE</p>
+                                </div>
+                            </div>
+                            <p class="text-slate-300 leading-relaxed text-base whitespace-pre-wrap">${post.text}</p>
+                            
+                            <div class="flex items-center gap-4 mt-6 pt-4 border-t border-white/5">
+                                <button onclick="openReplyModal('${post.id}')" class="flex items-center gap-2 text-slate-400 hover:text-blue-400 transition-colors text-sm font-medium">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
+                                    ${postReplies.length > 0 ? `${postReplies.length} Replies` : 'Reply'}
+                                </button>
+                            </div>
+
+                            <!-- Replies List -->
+                            ${postReplies.length > 0 ? `
+                                <div class="mt-4 space-y-4 pl-4 border-l-2 border-white/5">
+                                    ${postReplies.map(reply => {
+                                        const rMedia = JSON.parse(reply.media || '[]');
+                                        return `
+                                            <div class="flex gap-3">
+                                                <img src="${reply.authorAvatar || 'https://www.gravatar.com/avatar/0?d=mp'}" class="w-7 h-7 rounded-full object-cover mt-1">
+                                                <div class="flex-1 bg-white/5 rounded-xl p-3">
+                                                    <div class="flex items-center gap-2 mb-1">
+                                                        <span class="font-bold text-xs text-blue-400">${reply.authorName}</span>
+                                                        <span class="text-[9px] text-slate-500 uppercase">${new Date(reply.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                                    </div>
+                                                    <p class="text-xs text-slate-300 whitespace-pre-wrap">${reply.text}</p>
+                                                    ${rMedia.length > 0 ? `
+                                                        <div class="grid grid-cols-2 gap-2 mt-2">
+                                                            ${rMedia.map(m => `<img src="${m.content}" class="rounded-lg w-full h-20 object-cover">`).join('')}
+                                                        </div>
+                                                    ` : ''}
+                                                </div>
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            ` : ''}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function setLoading(mode, isLoading) {
+            const btnId = mode === 'main' ? 'postBtn' : 'submitReplyBtn';
+            const loaderId = mode === 'main' ? 'btnLoader' : 'replyBtnLoader';
+            document.getElementById(btnId).disabled = isLoading;
+            document.getElementById(loaderId).classList.toggle('hidden', !isLoading);
+        }
+
+        function showRejection(analysis) {
+            document.getElementById('rejectionReason').textContent = analysis.reason;
+            document.getElementById('aiLogic').textContent = analysis.detailed_logic;
+            document.getElementById('modalOverlay').classList.remove('hidden');
+        }
+
+        window.closeModal = () => document.getElementById('modalOverlay').classList.add('hidden');
+    </script>
+</body>
+</html>
